@@ -12,7 +12,7 @@ app.get('/', (req, res) => {
   res.send('SalonConnect OTP server is running!');
 });
 
-// Send OTP (Fast HTTP API via Resend)
+// Send OTP (Fast HTTP API via Brevo)
 app.post('/send-otp', async (req, res) => {
   try {
     const { email } = req.body;
@@ -20,9 +20,11 @@ app.post('/send-otp', async (req, res) => {
       return res.status(400).json({ error: 'Email required' });
     }
 
-    const apiKey = process.env.RESEND_API_KEY;
+    const apiKey = process.env.BREVO_API_KEY;
+    const senderEmail = process.env.SENDER_EMAIL || 'dhirajyaadav87@gmail.com';
+
     if (!apiKey) {
-      return res.status(500).json({ error: 'RESEND_API_KEY is missing in Render' });
+      return res.status(500).json({ error: 'BREVO_API_KEY is missing in Render' });
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -31,24 +33,25 @@ app.post('/send-otp', async (req, res) => {
       expiresAt: Date.now() + 5 * 60 * 1000
     });
 
-    const response = await fetch('https://api.resend.com/emails', {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
+        'accept': 'application/json',
+        'api-key': apiKey,
+        'content-type': 'application/json'
       },
       body: JSON.stringify({
-        from: 'SalonConnect <onboarding@resend.dev>',
-        to: [email],
+        sender: { name: 'SalonConnect', email: senderEmail },
+        to: [{ email: email }],
         subject: 'Your SalonConnect OTP Code',
-        html: `<h2>Your OTP is: <b>${otp}</b></h2><p>This code expires in 5 minutes.</p>`
+        htmlContent: `<h2>Your OTP is: <b>${otp}</b></h2><p>This code expires in 5 minutes.</p>`
       })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      console.error('Resend API Error:', data);
+      console.error('Brevo API Error:', data);
       return res.status(500).json({ error: data.message || 'Failed to send OTP' });
     }
 
